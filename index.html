@@ -47,23 +47,8 @@ button.btn.red{background:#e5586b}
 .chip.done{background:#e6f6ee;border-color:var(--green);color:#2b8a60}
 .chip.sel{background:var(--main);color:#fff;border-color:var(--main)}
 .chip[disabled]{opacity:.4;cursor:not-allowed}
-/* 칭찬왕 */
-.podium{display:flex;justify-content:center;align-items:flex-end;gap:10px;margin:14px 0 6px}
-.pod{flex:1;max-width:190px;text-align:center;border-radius:14px 14px 0 0;padding:12px 6px;color:#fff}
-.pod .medal{font-size:2rem}
-.pod .nm{font-weight:800;font-size:1.1rem}
-.pod .ct{font-size:.9rem;opacity:.95}
-.p1{background:linear-gradient(#ffcf3f,#f0a500);height:170px}
-.p2{background:linear-gradient(#c3ccd6,#9aa6b4);height:135px}
-.p3{background:linear-gradient(#e0a577,#c07a45);height:110px}
-.crown{font-size:2.4rem;animation:bob 1.2s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-6px)}}
-table{width:100%;border-collapse:collapse;font-size:.95rem}
-th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:center}
-th{color:var(--sub);font-weight:700;font-size:.85rem}
-td.l{text-align:left}
-.bar-in{height:10px;background:#ffe5d6;border-radius:99px;overflow:hidden;min-width:80px}
-.bar-in i{display:block;height:100%;background:linear-gradient(90deg,var(--main),var(--pink))}
+.post.bad{border-color:#e5586b;background:#fff1f3}
+.badtag{font-size:.75rem;color:#fff;background:#e5586b;border-radius:99px;padding:1px 8px;margin-left:6px}
 .fall{position:fixed;top:-30px;font-size:1.6rem;pointer-events:none;animation:fall 2.8s linear forwards;z-index:99}
 @keyframes fall{to{transform:translateY(110vh) rotate(360deg);opacity:.8}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3b3228;color:#fff;padding:10px 18px;border-radius:99px;font-size:.92rem;z-index:100;opacity:0;transition:.25s;pointer-events:none}
@@ -76,7 +61,7 @@ footer{text-align:center;color:var(--sub);font-size:.8rem;padding:16px}
 <body>
 <header>
   <h1>🌟 우리반 칭찬 릴레이</h1>
-  <p>나를 먼저 칭찬하고, 친구를 칭찬하고, 이달의 칭찬왕을 만나요!</p>
+  <p>나를 먼저 칭찬하고, 친구에게 따뜻한 칭찬을 건네요!</p>
 </header>
 
 <div class="wrap">
@@ -116,6 +101,12 @@ let drafts = { self: '', relay: '', to: '' };
 const ym = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 let month = ym(new Date());
 const monthLabel = m => m.replace('-', '년 ') + '월';
+/* ---------- 욕설 필터 ---------- */
+const BAD_WORDS = ['시발','씨발','씨바','씨빨','시빨','씨팔','시팔','쓰발','ㅅㅂ','ㅆㅂ','ㅅㅍ','ㅆㅍ','ㅄ','ㅂㅅ','병신','븅신','빙신','병쉰','등신',
+  '개새끼','개새','개색','새끼','새키','색기','섹기','좆','존나','졸라','좃','지랄','ㅈㄹ','ㅈㄴ','미친','미친놈','미친년','ㅁㅊ','닥쳐','ㄷㅊ','꺼져','ㄲㅈ',
+  '엠창','느금','니애미','니엄마','애미','애비','썅','씹','개같','개소리','개빡','찐따','호로','후레','염병','엿먹','fuck','shit','bitch','ㅗ','🖕'];
+const normText = t => String(t).toLowerCase().replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-z🖕]/g, '');
+const hasBad = t => { const n = normText(t); return BAD_WORDS.some(w => n.includes(w)); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- 저장소: 로컬 ---------- */
@@ -181,19 +172,6 @@ function confetti(){
 const monthPosts = type => state.posts.filter(p => p.type === type && p.month === month).sort((a, b) => (b.ts || 0) - (a.ts || 0));
 const likeCount = p => (p.likes || []).length;
 
-function ranking(){
-  const names = state.roster.length ? state.roster : [...new Set(state.posts.filter(p => p.type === 'relay' && p.month === month).map(p => p.to))];
-  const rows = names.map(n => {
-    const got = state.posts.filter(p => p.type === 'relay' && p.month === month && p.to === n);
-    const gave = state.posts.filter(p => p.type === 'relay' && p.month === month && p.from === n).length;
-    return { name: n, got: got.length, likes: got.reduce((a, p) => a + likeCount(p), 0), gave };
-  });
-  rows.sort((a, b) => b.got - a.got || b.likes - a.likes || a.name.localeCompare(b.name, 'ko'));
-  let rank = 0, prev = null;
-  rows.forEach((r, i) => { const key = r.got + '-' + r.likes; if (key !== prev){ rank = i + 1; prev = key; } r.rank = rank; });
-  return rows;
-}
-
 /* ---------- 렌더링 ---------- */
 function renderTop(){
   const meSel = document.getElementById('me');
@@ -202,7 +180,7 @@ function renderTop(){
   const mSel = document.getElementById('month');
   mSel.innerHTML = [...months].sort().reverse().map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${monthLabel(m)}</option>`).join('');
   const md = document.getElementById('mode'); md.textContent = backend.mode; md.className = 'mode' + (FIREBASE_CONFIG ? ' cloud' : '');
-  const tabs = [['self','🙌 자화자찬'],['relay','💌 칭찬릴레이'],['king','👑 칭찬왕'],['admin','🔧 선생님']];
+  const tabs = [['self','🙌 자화자찬'],['relay','💌 칭찬릴레이'],['admin','🔧 선생님']];
   document.getElementById('tabs').innerHTML = tabs.map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('');
 }
 
@@ -232,9 +210,11 @@ function viewSelf(){
 function postHTML(p){
   const liked = (p.likes || []).includes(me);
   const canDel = isTeacher;
-  return `<div class="post ${p.from === me || p.to === me ? 'mine' : ''}">
+  const bad = hasBad(p.text);
+  if (bad && !isTeacher) return '';
+  return `<div class="post ${p.from === me || p.to === me ? 'mine' : ''} ${bad ? 'bad' : ''}">
     <div class="head"><span><span class="who">${esc(p.from)}</span>${p.type === 'relay' ? `<span class="arrow">➜</span><span class="who">${esc(p.to)}</span>` : ''}</span>
-      <span class="hint" style="margin:0">${p.ts ? new Date(p.ts).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : ''}</span></div>
+      ${bad ? '<span class="badtag">욕설 의심</span>' : ''}<span class="hint" style="margin:0">${p.ts ? new Date(p.ts).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : ''}</span></div>
     <div class="text">${esc(p.text)}</div>
     <div class="foot">
       <button class="like ${liked ? 'on' : ''}" data-like="${esc(p.id)}">${liked ? '💖' : '🤍'} ${likeCount(p) || ''} 공감</button>
@@ -267,49 +247,24 @@ function viewRelay(){
   </div>`;
 }
 
-function viewKing(){
-  const rows = ranking();
-  const total = state.posts.filter(p => p.type === 'relay' && p.month === month).length;
-  if (!rows.length || total === 0) return `<div class="card"><h2>👑 ${monthLabel(month)} 칭찬왕</h2><div class="empty">아직 집계할 칭찬이 없어요.<br>칭찬릴레이에서 친구를 칭찬해 주세요!</div></div>`;
-  const top = rows.filter(r => r.rank === 1);
-  const max = Math.max(1, rows[0].got);
-  const medal = ['🥇','🥈','🥉'];
-  const pod = rows.filter(r => r.rank <= 3 && r.got > 0).slice(0, 3);
-  const podHTML = pod.map(r => `<div class="pod p${r.rank}"><div class="medal">${medal[r.rank - 1]}</div><div class="nm">${esc(r.name)}</div><div class="ct">칭찬 ${r.got}개 · 공감 ${r.likes}</div></div>`);
-  // 시상대 순서: 2등-1등-3등
-  const ordered = [pod.find(r => r.rank === 2), pod.find(r => r.rank === 1), pod.find(r => r.rank === 3)].filter(Boolean).map(r => podHTML[pod.indexOf(r)]);
-  const angel = [...rows].sort((a, b) => b.gave - a.gave)[0];
-  return `
-  <div class="card" style="text-align:center">
-    <h2>👑 ${monthLabel(month)} 칭찬왕</h2>
-    <div class="crown">👑</div>
-    <div style="font-size:1.6rem;font-weight:900;color:var(--main-d)">${top.map(r => esc(r.name)).join(' · ')}</div>
-    <p class="hint">받은 칭찬 ${top[0].got}개${top.length > 1 ? ' (공동 1위!)' : ''} · 총 ${total}개의 칭찬이 오갔어요</p>
-    <button class="btn" id="celebrate">🎉 축하하기</button>
-    <div class="podium">${ordered.join('')}</div>
-  </div>
-  ${angel && angel.gave > 0 ? `<div class="card" style="text-align:center"><h2>😇 이달의 칭찬천사</h2><div style="font-weight:800;font-size:1.2rem">${esc(angel.name)}</div><p class="hint" style="margin:0">친구들에게 가장 많이 칭찬을 건넸어요 (${angel.gave}명)</p></div>` : ''}
-  <div class="card">
-    <h2>📊 전체 순위</h2>
-    <p class="hint">받은 칭찬 개수 순 · 같으면 공감(💖) 수가 많은 순</p>
-    <table><tr><th>순위</th><th>이름</th><th>받은 칭찬</th><th style="width:30%"></th><th>공감</th><th>보낸 칭찬</th></tr>
-    ${rows.map(r => `<tr><td>${r.rank <= 3 && r.got > 0 ? medal[r.rank - 1] : r.rank}</td><td class="l"><b>${esc(r.name)}</b></td><td>${r.got}</td><td><div class="bar-in"><i style="width:${r.got / max * 100}%"></i></div></td><td>${r.likes}</td><td>${r.gave}</td></tr>`).join('')}
-    </table>
-  </div>`;
-}
-
 function viewAdmin(){
   if (!isTeacher){
     return `<div class="card"><h2>🔧 선생님 전용</h2><p class="hint">처음 비밀번호는 <b>0000</b>입니다. 입장 후 꼭 바꿔 주세요.</p>
       <div class="row"><input type="password" id="pinIn" placeholder="비밀번호" inputmode="numeric"><button class="btn" id="login">입장</button></div></div>`;
   }
+  const all = state.posts.filter(p => p.month === month).sort((x, y) => (y.ts || 0) - (x.ts || 0));
+  const bads = all.filter(p => hasBad(p.text));
   return `
-  <div class="card"><h2>👩‍🏫 학생 명단</h2><p class="hint">한 줄에 한 명씩 입력하세요. (이름이 같으면 번호를 붙여 구분: 김민준1, 김민준2)</p>
+  <div class="card"><h2>🧹 ${monthLabel(month)} 게시물 관리</h2>
+    <p class="hint">이번 달 글이 모두 보여요. <b>삭제</b>를 누르면 바로 지워져요. 선생님 모드에서는 자화자찬·칭찬릴레이 탭에서도 삭제 버튼이 보여요.</p>
+    ${bads.length ? `<p class="hint" style="color:#c2536b"><b>욕설 의심 글 ${bads.length}개</b>는 학생 화면에서 숨겨져 있어요. 확인 후 삭제해 주세요.</p>${bads.map(postHTML).join('')}<hr style="border:none;border-top:1px dashed var(--line);margin:12px 0">` : ''}
+    ${all.length ? all.filter(p => !hasBad(p.text)).map(p => postHTML(p).replace('<div class="text">', `<div class="hint" style="margin:0 0 2px">${p.type === 'self' ? '🙌 자화자찬' : '💌 칭찬릴레이'}</div><div class="text">`)).join('') : '<div class="empty">이번 달 글이 아직 없어요.</div>'}
+  </div>
+  <div class="card"><h2>👩‍🏫 학생 명단</h2><p class="hint">한 줄에 한 명씩 입력하세요. 번호와 이름을 함께 붙여 넣어도 돼요(예: 1 문소원). 번호 순으로 정리되고 이름만 저장돼요.</p>
     <textarea id="rosterIn" style="min-height:180px">${esc(state.roster.join('\n'))}</textarea>
     <div class="row" style="margin-top:8px"><span>비밀번호 변경</span><input type="text" id="pinNew" value="${esc(state.pin)}" style="width:110px"><button class="btn" id="saveRoster">저장</button></div></div>
-  <div class="card"><h2>📥 ${monthLabel(month)} 기록 내려받기</h2><p class="hint">자화자찬·칭찬 기록을 엑셀에서 열 수 있는 CSV로 저장해요. (세특·생활기록 참고용)</p>
-    <button class="btn ghost" id="csv">CSV 내려받기</button> <button class="btn ghost" id="logout">선생님 모드 나가기</button></div>
-  <div class="card"><h2>🧹 게시물 관리</h2><p class="hint">부적절한 글은 자화자찬·칭찬릴레이 탭의 <b>삭제</b> 버튼으로 지울 수 있어요.</p></div>`;
+  <div class="card"><h2>📥 ${monthLabel(month)} 기록 내려받기</h2><p class="hint">자화자찬과 칭찬 기록을 엑셀에서 열 수 있는 CSV로 저장해요.</p>
+    <button class="btn ghost" id="csv">CSV 내려받기</button> <button class="btn ghost" id="logout">선생님 모드 나가기</button></div>`;
 }
 
 function render(){
@@ -317,7 +272,7 @@ function render(){
   const keep = ae && ae.id ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;
   renderTop();
   const main = document.getElementById('main');
-  main.innerHTML = { self: viewSelf, relay: viewRelay, king: viewKing, admin: viewAdmin }[tab]();
+  main.innerHTML = { self: viewSelf, relay: viewRelay, admin: viewAdmin }[tab]();
   if (keep){ const el = document.getElementById(keep.id); if (el){ el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch (_) {} } }
 }
 
@@ -344,22 +299,26 @@ document.addEventListener('click', async e => {
     case 'saveSelf': {
       const v = document.getElementById('selfText').value.trim();
       if (v.length < 5) return toast('조금만 더 자세히 써 볼까요? (5자 이상)');
+      if (hasBad(v)) return toast('바르고 고운 말로 다시 써 주세요 🙏');
       await backend.setPost(`self_${month}_${me}`, { type: 'self', month, from: me, text: v, ts: Date.now() });
       drafts.self = ''; toast('자화자찬 완료! 스스로를 칭찬해요 🙌'); break;
     }
     case 'sendRelay': {
       const v = document.getElementById('relayText').value.trim();
       if (v.length < 5) return toast('칭찬을 조금만 더 구체적으로 써 볼까요? (5자 이상)');
+      if (hasBad(v)) return toast('바르고 고운 말로 다시 써 주세요 🙏');
       const to = drafts.to;
       await backend.setPost(`relay_${month}_${me}_${to}`, { type: 'relay', month, from: me, to, text: v, ts: Date.now() });
       drafts.relay = ''; drafts.to = ''; toast(`${to}에게 칭찬을 보냈어요 💌`); confetti(); break;
     }
-    case 'celebrate': confetti(); break;
     case 'login':
       if (document.getElementById('pinIn').value === state.pin){ isTeacher = true; render(); } else toast('비밀번호가 달라요'); break;
     case 'logout': isTeacher = false; render(); break;
     case 'saveRoster': {
-      const list = [...new Set(document.getElementById('rosterIn').value.split('\n').map(s => s.trim()).filter(Boolean))];
+      const lines = document.getElementById('rosterIn').value.split('\n').map(s => s.trim()).filter(Boolean)
+        .map((l, i) => { const m = l.match(/^(\d+)[\s.)\t]+(.+)$/); return m ? { n: +m[1], name: m[2].trim() } : { n: 1000 + i, name: l }; });
+      lines.sort((a, b) => a.n - b.n);
+      const list = [...new Set(lines.map(x => x.name))];
       const pin = document.getElementById('pinNew').value.trim() || '0000';
       await backend.setRoster(list, pin); toast(`명단 ${list.length}명 저장 완료`); break;
     }
